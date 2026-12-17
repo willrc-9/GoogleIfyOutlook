@@ -56,145 +56,137 @@ function showToast(msg, isError = false) {
   setTimeout(() => toast.remove(), 3500);
 }
 
-function findComposeEditor(toolbar) {
-  const container =
-    toolbar.closest('[role="region"], [aria-label*="Compose"], [data-test-id]') ||
-    document;
-  return (
-    container.querySelector('[role="textbox"][aria-label*="Message body"]') ||
-    container.querySelector('[contenteditable="true"][aria-label*="Message body"]') ||
-    document.querySelector('[role="textbox"][aria-label*="Message body"]')
-  );
+function getAllComposeEditors() {
+  return Array.from(
+    document.querySelectorAll(
+      '[role="textbox"][aria-label*="Message body"], [contenteditable="true"][aria-label*="Message body"], [role="textbox"][contenteditable="true"]'
+    )
+  ).filter((el) => {
+    // Ignore tiny inputs like Subject or Search
+    const rect = el.getBoundingClientRect();
+    return rect.height > 60 && rect.width > 150;
+  });
 }
 
-async function runPolish(editor, tone, polishBtn, undoBtn) {
-  const originalText = editor.innerText.trim();
-  if (!originalText) {
-    showToast("Type a draft first before polishing.", true);
-    return;
-  }
+function createPolishBar(editor) {
+  const wrap = document.createElement("div");
+  wrap.className = "go-polish-wrap";
+  wrap.dataset.goInjected = "true";
 
-  // Save snapshot for Undo
-  draftSnapshots.set(editor, editor.innerHTML);
-  polishBtn.disabled = true;
-  polishBtn.textContent = "Polishing...";
+  const polishBtn = document.createElement("button");
+  polishBtn.type = "button";
+  polishBtn.className = "go-polish-btn";
+  polishBtn.textContent = "Polish";
 
-  const toneInstructions = {
-    professional: "Rewrite this email draft to be clear, polite, and professional.",
-    concise: "Rewrite this email draft to be concise and direct while keeping the main point.",
-    friendly: "Rewrite this email draft to sound warm, approachable, and natural.",
-    grammar: "Fix only grammar, spelling, and punctuation without changing my tone or phrasing."
-  };
+  const toneSelect = document.createElement("select");
+  toneSelect.className = "go-polish-select";
+  toneSelect.innerHTML = `
+    <option value="professional">Professional</option>
+    <option value="concise">Concise</option>
+    <option value="friendly">Friendly</option>
+    <option value="grammar">Grammar Only</option>
+  `;
 
-  const systemPrompt = `${toneInstructions[tone] || toneInstructions.professional} Return ONLY the polished email body text with no preamble, quotes, or commentary.`;
+  const undoBtn = document.createElement("button");
+  undoBtn.type = "button";
+  undoBtn.className = "go-undo-btn";
+  undoBtn.textContent = "Undo";
+  undoBtn.style.display = "none";
 
-  try {
-    const headers = { "Content-Type": "application/json" };
-    if (currentSettings.aiApiKey && currentSettings.aiApiKey.trim()) {
-      headers["Authorization"] = `Bearer ${currentSettings.aiApiKey.trim()}`;
+  polishBtn.addEventListener("click", async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const originalText = editor.innerText.trim();
+    if (!originalText) {
+      showToast("Type a draft first before polishing.", true);
+      return;
     }
 
-    const res = await fetch(currentSettings.aiEndpoint, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        model: currentSettings.aiModel,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: originalText }
-        ],
-        temperature: 0.4
-      })
-    });
+    draftSnapshots.set(editor, editor.innerHTML);
+    polishBtn.disabled = true;
+    polishBtn.textContent = "Polishing...";
 
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+    const toneInstructions = {
+      professional: "Rewrite this email draft to be clear, polite, and professional.",
+      concise: "Rewrite this email draft to be concise and direct while keeping the main point.",
+      friendly: "Rewrite this email draft to sound warm, approachable, and natural.",
+      grammar: "Fix only grammar, spelling, and punctuation without changing my tone or phrasing."
+    };
+
+    const systemPrompt = `${toneInstructions[toneSelect.value] || toneInstructions.professional} Return ONLY the polished email body text with no preamble, quotes, or commentary.`;
+
+    try {
+      const headers = { "Content-Type": "application/json" };
+      if (currentSettings.aiApiKey && currentSettings.aiApiKey.trim()) {
+        headers["Authorization"] = `Bearer ${currentSettings.aiApiKey.trim()}`;
+      }
+
+      const res = await fetch(currentSettings.aiEndpoint, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          model: currentSettings.aiModel,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: originalText }
+          ],
+          temperature: 0.4
+        })
+      });
+
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const polished = data?.choices?.[0]?.message?.content?.trim();
+      if (!polished) throw new Error("Empty AI response");
+
+      editor.focus();
+      document.execCommand("selectAll", false, null);
+      document.execCommand("insertText", false, polished);
+      undoBtn.style.display = "inline-flex";
+      showToast("Draft polished. Review before sending.");
+    } catch (err) {
+      console.error("[Google-ify Outlook] Polish error:", err);
+      showToast(`Polish failed (${err.message}). Check AI endpoint in popup.`, true);
+    } finally {
+      polishBtn.disabled = false;
+      polishBtn.textContent = "Polish";
     }
+  });
 
-    const data = await res.json();
-    const polished = data?.choices?.[0]?.message?.content?.trim();
-    if (!polished) throw new Error("Empty AI response");
+  undoBtn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (draftSnapshots.has(editor)) {
+      editor.focus();
+      editor.innerHTML = draftSnapshots.get(editor);
+      editor.dispatchEvent(new Event("input", { bubbles: true }));
+      undoBtn.style.display = "none";
+      showToast("Reverted to original draft.");
+    }
+  });
 
-    // Replace text in-place safely for Outlook's React editor
-    editor.focus();
-    document.execCommand("selectAll", false, null);
-    document.execCommand("insertText", false, polished);
-
-    undoBtn.style.display = "inline-flex";
-    showToast("Draft polished. Review before sending.");
-  } catch (err) {
-    console.error("[Google-ify Outlook] Polish error:", err);
-    showToast(`Polish failed (${err.message}). Check AI endpoint in extension popup.`, true);
-  } finally {
-    polishBtn.disabled = false;
-    polishBtn.textContent = "Polish";
-  }
+  wrap.appendChild(polishBtn);
+  wrap.appendChild(toneSelect);
+  wrap.appendChild(undoBtn);
+  return wrap;
 }
 
 function injectPolishButtons() {
   if (!currentSettings.enabled) return;
 
-  // Locate Outlook compose Send buttons to anchor the inline Polish toolbar next to them
-  const sendButtons = document.querySelectorAll('button[aria-label="Send"], button[title*="Send"]');
-  sendButtons.forEach((sendBtn) => {
-    const toolbar = sendBtn.parentElement;
-    if (!toolbar || toolbar.querySelector(".go-polish-wrap")) return;
+  const editors = getAllComposeEditors();
+  editors.forEach((editor) => {
+    // Skip if already attached next to this editor
+    const parent = editor.parentElement;
+    if (!parent || parent.querySelector(".go-polish-wrap")) return;
 
-    const wrap = document.createElement("div");
-    wrap.className = "go-polish-wrap";
-
-    const polishBtn = document.createElement("button");
-    polishBtn.type = "button";
-    polishBtn.className = "go-polish-btn";
-    polishBtn.textContent = "Polish";
-
-    const toneSelect = document.createElement("select");
-    toneSelect.className = "go-polish-select";
-    toneSelect.innerHTML = `
-      <option value="professional">Professional</option>
-      <option value="concise">Concise</option>
-      <option value="friendly">Friendly</option>
-      <option value="grammar">Grammar Only</option>
-    `;
-
-    const undoBtn = document.createElement("button");
-    undoBtn.type = "button";
-    undoBtn.className = "go-undo-btn";
-    undoBtn.textContent = "Undo";
-    undoBtn.style.display = "none";
-
-    polishBtn.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const editor = findComposeEditor(toolbar);
-      if (!editor) {
-        showToast("Could not locate the message editor.", true);
-        return;
-      }
-      runPolish(editor, toneSelect.value, polishBtn, undoBtn);
-    });
-
-    undoBtn.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const editor = findComposeEditor(toolbar);
-      if (editor && draftSnapshots.has(editor)) {
-        editor.focus();
-        editor.innerHTML = draftSnapshots.get(editor);
-        editor.dispatchEvent(new Event("input", { bubbles: true }));
-        undoBtn.style.display = "none";
-        showToast("Reverted to original draft.");
-      }
-    });
-
-    wrap.appendChild(polishBtn);
-    wrap.appendChild(toneSelect);
-    wrap.appendChild(undoBtn);
-    toolbar.appendChild(wrap);
+    // Try placing it right above the message body so it is always visible & never clipped
+    const bar = createPolishBar(editor);
+    bar.style.marginBottom = "8px";
+    parent.insertBefore(bar, editor);
   });
 }
 
-// Initial load & live updates from popup
 chrome.storage.local.get(["goSettings"], (result) => {
   applySettings(result.goSettings || DEFAULT_SETTINGS);
   injectPolishButtons();
@@ -207,8 +199,9 @@ chrome.runtime.onMessage.addListener((msg) => {
   }
 });
 
-// Watch DOM for dynamically opened compose panes
+let injectTimer = null;
 const observer = new MutationObserver(() => {
-  injectPolishButtons();
+  clearTimeout(injectTimer);
+  injectTimer = setTimeout(injectPolishButtons, 250);
 });
 observer.observe(document.documentElement, { childList: true, subtree: true });
