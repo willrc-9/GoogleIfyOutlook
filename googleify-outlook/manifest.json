@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Google-ify Outlook",
+  "version": "1.0.0",
+  "description": "Gmail-style layout, custom theme builder with color wheels, backgrounds, and an inline AI Polish button for Outlook on the web.",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": [
+    "https://outlook.office.com/*",
+    "https://outlook.office365.com/*",
+    "https://outlook.live.com/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*",
+    "https://*/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Google-ify Outlook"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://outlook.office.com/*",
+        "https://outlook.office365.com/*",
+        "https://outlook.live.com/*"
+      ],
+      "css": ["content.css"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
