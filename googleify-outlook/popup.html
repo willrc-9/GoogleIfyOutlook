@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Google-ify Outlook</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="header">
+    <h1>Google-ify Outlook</h1>
+    <label class="switch">
+      <input type="checkbox" id="enabled" />
+      <span class="slider"></span>
+    </label>
+  </div>
+
+  <div class="section">
+    <label class="row-toggle">
+      <span>Gmail-style layout</span>
+      <input type="checkbox" id="gmailLayout" />
+    </label>
+  </div>
+
+  <div class="section">
+    <h2>Themes</h2>
+    <select id="presetSelect">
+      <option value="gruvbox">Gruvbox Dark</option>
+      <option value="midnight">Midnight OLED</option>
+      <option value="gmailLight">Gmail Light</option>
+      <option value="gmailDark">Gmail Dark</option>
+      <option value="catppuccin">Catppuccin Mocha</option>
+    </select>
+
+    <div class="saved-themes" id="savedThemesList"></div>
+
+    <details class="builder" open>
+      <summary>Custom Theme Builder</summary>
+      <div class="color-grid">
+        <label>Background <input type="color" id="colorBg" /></label>
+        <label>Cards / Surface <input type="color" id="colorSurface" /></label>
+        <label>Surface Alt <input type="color" id="colorSurfaceAlt" /></label>
+        <label>Accent <input type="color" id="colorAccent" /></label>
+        <label>Text <input type="color" id="colorText" /></label>
+      </div>
+      <div class="save-theme-row">
+        <input type="text" id="customThemeName" placeholder="Theme name (e.g. My Nord)" />
+        <button id="saveCustomThemeBtn" type="button">Save Theme</button>
+      </div>
+    </details>
+  </div>
+
+  <div class="section">
+    <h2>Background</h2>
+    <input type="text" id="bgImageUrl" placeholder="Paste image URL or upload below" />
+    <div class="file-row">
+      <input type="file" id="bgImageFile" accept="image/*" />
+      <button id="clearBgBtn" type="button" class="secondary">Clear</button>
+    </div>
+    <label class="range-label">Blur: <span id="bgBlurVal">8</span>px
+      <input type="range" id="bgBlur" min="0" max="24" value="8" />
+    </label>
+    <label class="range-label">Card opacity: <span id="cardOpacityVal">92</span>%
+      <input type="range" id="cardOpacity" min="50" max="100" value="92" />
+    </label>
+    <label class="range-label">Bg dim: <span id="bgDimVal">35</span>%
+      <input type="range" id="bgDim" min="0" max="85" value="35" />
+    </label>
+  </div>
+
+  <div class="section">
+    <h2>AI Polish Settings</h2>
+    <input type="text" id="aiEndpoint" placeholder="OpenAI-compatible endpoint URL" />
+    <input type="text" id="aiModel" placeholder="Model name (e.g. qwen2.5-coder:latest)" />
+    <input type="password" id="aiApiKey" placeholder="API Key (optional for local Ollama)" />
+    <p class="hint">Stored locally. Polish never auto-sends.</p>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
