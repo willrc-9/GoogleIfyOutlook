@@ -1,0 +1,175 @@
+:root {
+  --go-bg: #f6f8fc;
+  --go-surface: #ffffff;
+  --go-surface-alt: #eaf1fb;
+  --go-accent: #0b57d0;
+  --go-text: #1f1f1f;
+  --go-text-muted: #5e5e5e;
+  --go-border: rgba(0, 0, 0, 0.08);
+  --go-card-opacity: 0.94;
+  --go-bg-blur: 12px;
+  --go-bg-dim: 0.25;
+  --go-bg-image: none;
+}
+
+/* Custom background layer */
+body.go-enabled::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-image: var(--go-bg-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: blur(var(--go-bg-blur));
+  transform: scale(1.04);
+  pointer-events: none;
+}
+
+body.go-enabled::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--go-bg);
+  opacity: calc(var(--go-bg-dim));
+  pointer-events: none;
+}
+
+body.go-enabled {
+  background: var(--go-bg) !important;
+  color: var(--go-text) !important;
+}
+
+/* Gmail-style layout adjustments */
+body.go-layout-gmail [role="banner"] {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+body.go-layout-gmail #searchBoxId-Mail,
+body.go-layout-gmail [role="search"] {
+  border-radius: 999px !important;
+  background: var(--go-surface-alt) !important;
+  border: 1px solid var(--go-border) !important;
+  overflow: hidden;
+}
+
+/* Hide promotional banners & clutter */
+body.go-layout-gmail [data-testid="ad-container"],
+body.go-layout-gmail .adBar,
+body.go-layout-gmail [aria-label*="Try Copilot"],
+body.go-layout-gmail [aria-label*="Go ad-free"] {
+  display: none !important;
+}
+
+/* Floating rounded cards for left nav, list, and reading pane */
+body.go-layout-gmail [role="navigation"],
+body.go-layout-gmail [role="main"] > div > div > div {
+  border-radius: 16px !important;
+}
+
+body.go-layout-gmail [aria-label="Message list"],
+body.go-layout-gmail [role="region"][aria-label*="Reading Pane"],
+body.go-layout-gmail [role="complementary"] {
+  background: color-mix(in srgb, var(--go-surface) calc(var(--go-card-opacity) * 100%), transparent) !important;
+  border-radius: 16px !important;
+  margin: 6px !important;
+  border: 1px solid var(--go-border) !important;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  color: var(--go-text) !important;
+}
+
+/* Pill-shaped New Mail button */
+body.go-layout-gmail button[aria-label="New mail"],
+body.go-layout-gmail button[aria-label="New message"] {
+  border-radius: 16px !important;
+  background: var(--go-surface-alt) !important;
+  color: var(--go-accent) !important;
+  font-weight: 600 !important;
+  padding: 10px 18px !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16) !important;
+  border: 1px solid var(--go-border) !important;
+}
+
+/* Message row hover polish */
+body.go-layout-gmail [role="listbox"] [role="option"]:hover {
+  background: color-mix(in srgb, var(--go-accent) 12%, transparent) !important;
+  border-radius: 10px !important;
+  transition: background 0.15s ease;
+}
+
+/* Theme override for core text & icons when active */
+body.go-enabled a,
+body.go-enabled button {
+  accent-color: var(--go-accent);
+}
+
+/* Inline Polish Toolbar UI */
+.go-polish-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.go-polish-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--go-accent);
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.go-polish-btn:hover {
+  opacity: 0.9;
+}
+
+.go-polish-btn:active {
+  transform: scale(0.97);
+}
+
+.go-polish-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.go-polish-select,
+.go-undo-btn {
+  background: var(--go-surface-alt);
+  color: var(--go-text);
+  border: 1px solid var(--go-border);
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.go-undo-btn {
+  font-weight: 600;
+}
+
+.go-toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 999999;
+  background: var(--go-surface);
+  color: var(--go-text);
+  border: 1px solid var(--go-border);
+  border-left: 4px solid var(--go-accent);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
