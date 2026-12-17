@@ -1,175 +1,207 @@
-:root {
-  --go-bg: #f6f8fc;
-  --go-surface: #ffffff;
-  --go-surface-alt: #eaf1fb;
-  --go-accent: #0b57d0;
-  --go-text: #1f1f1f;
-  --go-text-muted: #5e5e5e;
-  --go-border: rgba(0, 0, 0, 0.08);
-  --go-card-opacity: 0.94;
-  --go-bg-blur: 12px;
-  --go-bg-dim: 0.25;
-  --go-bg-image: none;
+const PRESETS = {
+  gruvbox: {
+    bg: "#1d2021",
+    surface: "#282828",
+    surfaceAlt: "#3c3836",
+    accent: "#fe8019",
+    text: "#ebdbb2"
+  },
+  midnight: {
+    bg: "#000000",
+    surface: "#0d0d0d",
+    surfaceAlt: "#1a1a1a",
+    accent: "#3b82f6",
+    text: "#f3f4f6"
+  },
+  gmailLight: {
+    bg: "#f6f8fc",
+    surface: "#ffffff",
+    surfaceAlt: "#eaf1fb",
+    accent: "#0b57d0",
+    text: "#1f1f1f"
+  },
+  gmailDark: {
+    bg: "#1f1f1f",
+    surface: "#2d2e30",
+    surfaceAlt: "#3c4043",
+    accent: "#8ab4f8",
+    text: "#e8eaed"
+  },
+  catppuccin: {
+    bg: "#1e1e2e",
+    surface: "#181825",
+    surfaceAlt: "#313244",
+    accent: "#cba6f7",
+    text: "#cdd6f4"
+  }
+};
+
+const DEFAULT_SETTINGS = {
+  enabled: true,
+  gmailLayout: true,
+  activeTheme: "gruvbox",
+  colors: { ...PRESETS.gruvbox },
+  customThemes: [],
+  bgImage: "",
+  bgBlur: 8,
+  cardOpacity: 0.92,
+  bgDim: 0.35,
+  aiEndpoint: "http://localhost:11434/v1/chat/completions",
+  aiModel: "qwen2.5-coder:latest",
+  aiApiKey: ""
+};
+
+let state = { ...DEFAULT_SETTINGS };
+
+const el = (id) => document.getElementById(id);
+
+function syncInputs() {
+  el("enabled").checked = state.enabled;
+  el("gmailLayout").checked = state.gmailLayout;
+  el("presetSelect").value = PRESETS[state.activeTheme] ? state.activeTheme : "gruvbox";
+  el("colorBg").value = state.colors.bg;
+  el("colorSurface").value = state.colors.surface;
+  el("colorSurfaceAlt").value = state.colors.surfaceAlt;
+  el("colorAccent").value = state.colors.accent;
+  el("colorText").value = state.colors.text;
+  el("bgImageUrl").value = state.bgImage.startsWith("data:") ? "" : state.bgImage;
+  el("bgBlur").value = state.bgBlur;
+  el("bgBlurVal").textContent = state.bgBlur;
+  el("cardOpacity").value = Math.round(state.cardOpacity * 100);
+  el("cardOpacityVal").textContent = Math.round(state.cardOpacity * 100);
+  el("bgDim").value = Math.round(state.bgDim * 100);
+  el("bgDimVal").textContent = Math.round(state.bgDim * 100);
+  el("aiEndpoint").value = state.aiEndpoint;
+  el("aiModel").value = state.aiModel;
+  el("aiApiKey").value = state.aiApiKey;
+  renderSavedThemes();
 }
 
-/* Custom background layer */
-body.go-enabled::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background-image: var(--go-bg-image);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  filter: blur(var(--go-bg-blur));
-  transform: scale(1.04);
-  pointer-events: none;
+function renderSavedThemes() {
+  const container = el("savedThemesList");
+  container.innerHTML = "";
+  (state.customThemes || []).forEach((theme, idx) => {
+    const chip = document.createElement("div");
+    chip.className = "theme-chip";
+    chip.innerHTML = `
+      <span class="swatch" style="background:${theme.colors.accent}"></span>
+      <span>${theme.name}</span>
+      <span class="del" title="Delete">&times;</span>
+    `;
+    chip.addEventListener("click", (e) => {
+      if (e.target.classList.contains("del")) {
+        state.customThemes.splice(idx, 1);
+        saveAndPush();
+        renderSavedThemes();
+        return;
+      }
+      state.activeTheme = theme.name;
+      state.colors = { ...theme.colors };
+      syncInputs();
+      saveAndPush();
+    });
+    container.appendChild(chip);
+  });
 }
 
-body.go-enabled::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: var(--go-bg);
-  opacity: calc(var(--go-bg-dim));
-  pointer-events: none;
+function saveAndPush() {
+  chrome.storage.local.set({ goSettings: state });
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    if (tabs[0]?.id) {
+      chrome.tabs.sendMessage(tabs[0].id, { type: "GO_UPDATE_SETTINGS", settings: state });
+    }
+  });
 }
 
-body.go-enabled {
-  background: var(--go-bg) !important;
-  color: var(--go-text) !important;
-}
+chrome.storage.local.get(["goSettings"], (result) => {
+  state = { ...DEFAULT_SETTINGS, ...(result.goSettings || {}) };
+  state.colors = { ...DEFAULT_SETTINGS.colors, ...(state.colors || {}) };
+  syncInputs();
+});
 
-/* Gmail-style layout adjustments */
-body.go-layout-gmail [role="banner"] {
-  background: transparent !important;
-  box-shadow: none !important;
-}
+// Event bindings
+el("enabled").addEventListener("change", (e) => { state.enabled = e.target.checked; saveAndPush(); });
+el("gmailLayout").addEventListener("change", (e) => { state.gmailLayout = e.target.checked; saveAndPush(); });
 
-body.go-layout-gmail #searchBoxId-Mail,
-body.go-layout-gmail [role="search"] {
-  border-radius: 999px !important;
-  background: var(--go-surface-alt) !important;
-  border: 1px solid var(--go-border) !important;
-  overflow: hidden;
-}
+el("presetSelect").addEventListener("change", (e) => {
+  const key = e.target.value;
+  if (PRESETS[key]) {
+    state.activeTheme = key;
+    state.colors = { ...PRESETS[key] };
+    syncInputs();
+    saveAndPush();
+  }
+});
 
-/* Hide promotional banners & clutter */
-body.go-layout-gmail [data-testid="ad-container"],
-body.go-layout-gmail .adBar,
-body.go-layout-gmail [aria-label*="Try Copilot"],
-body.go-layout-gmail [aria-label*="Go ad-free"] {
-  display: none !important;
-}
+["colorBg", "colorSurface", "colorSurfaceAlt", "colorAccent", "colorText"].forEach((id) => {
+  const map = {
+    colorBg: "bg",
+    colorSurface: "surface",
+    colorSurfaceAlt: "surfaceAlt",
+    colorAccent: "accent",
+    colorText: "text"
+  };
+  el(id).addEventListener("input", (e) => {
+    state.colors[map[id]] = e.target.value;
+    state.activeTheme = "custom";
+    saveAndPush();
+  });
+});
 
-/* Floating rounded cards for left nav, list, and reading pane */
-body.go-layout-gmail [role="navigation"],
-body.go-layout-gmail [role="main"] > div > div > div {
-  border-radius: 16px !important;
-}
+el("saveCustomThemeBtn").addEventListener("click", () => {
+  const name = el("customThemeName").value.trim() || `Custom ${(state.customThemes?.length || 0) + 1}`;
+  state.customThemes = state.customThemes || [];
+  state.customThemes.push({ name, colors: { ...state.colors } });
+  state.activeTheme = name;
+  el("customThemeName").value = "";
+  renderSavedThemes();
+  saveAndPush();
+});
 
-body.go-layout-gmail [aria-label="Message list"],
-body.go-layout-gmail [role="region"][aria-label*="Reading Pane"],
-body.go-layout-gmail [role="complementary"] {
-  background: color-mix(in srgb, var(--go-surface) calc(var(--go-card-opacity) * 100%), transparent) !important;
-  border-radius: 16px !important;
-  margin: 6px !important;
-  border: 1px solid var(--go-border) !important;
-  backdrop-filter: blur(8px);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
-  color: var(--go-text) !important;
-}
+el("bgImageUrl").addEventListener("input", (e) => {
+  state.bgImage = e.target.value.trim();
+  saveAndPush();
+});
 
-/* Pill-shaped New Mail button */
-body.go-layout-gmail button[aria-label="New mail"],
-body.go-layout-gmail button[aria-label="New message"] {
-  border-radius: 16px !important;
-  background: var(--go-surface-alt) !important;
-  color: var(--go-accent) !important;
-  font-weight: 600 !important;
-  padding: 10px 18px !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16) !important;
-  border: 1px solid var(--go-border) !important;
-}
+el("bgImageFile").addEventListener("change", (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    state.bgImage = reader.result;
+    saveAndPush();
+  };
+  reader.readAsDataURL(file);
+});
 
-/* Message row hover polish */
-body.go-layout-gmail [role="listbox"] [role="option"]:hover {
-  background: color-mix(in srgb, var(--go-accent) 12%, transparent) !important;
-  border-radius: 10px !important;
-  transition: background 0.15s ease;
-}
+el("clearBgBtn").addEventListener("click", () => {
+  state.bgImage = "";
+  el("bgImageUrl").value = "";
+  el("bgImageFile").value = "";
+  saveAndPush();
+});
 
-/* Theme override for core text & icons when active */
-body.go-enabled a,
-body.go-enabled button {
-  accent-color: var(--go-accent);
-}
+el("bgBlur").addEventListener("input", (e) => {
+  state.bgBlur = Number(e.target.value);
+  el("bgBlurVal").textContent = state.bgBlur;
+  saveAndPush();
+});
 
-/* Inline Polish Toolbar UI */
-.go-polish-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: 8px;
-  font-family: system-ui, -apple-system, sans-serif;
-}
+el("cardOpacity").addEventListener("input", (e) => {
+  state.cardOpacity = Number(e.target.value) / 100;
+  el("cardOpacityVal").textContent = e.target.value;
+  saveAndPush();
+});
 
-.go-polish-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: var(--go-accent);
-  color: #fff;
-  border: none;
-  border-radius: 999px;
-  padding: 5px 12px;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: opacity 0.15s ease, transform 0.1s ease;
-}
+el("bgDim").addEventListener("input", (e) => {
+  state.bgDim = Number(e.target.value) / 100;
+  el("bgDimVal").textContent = e.target.value;
+  saveAndPush();
+});
 
-.go-polish-btn:hover {
-  opacity: 0.9;
-}
-
-.go-polish-btn:active {
-  transform: scale(0.97);
-}
-
-.go-polish-btn:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-.go-polish-select,
-.go-undo-btn {
-  background: var(--go-surface-alt);
-  color: var(--go-text);
-  border: 1px solid var(--go-border);
-  border-radius: 999px;
-  padding: 4px 8px;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.go-undo-btn {
-  font-weight: 600;
-}
-
-.go-toast {
-  position: fixed;
-  bottom: 20px;
-  right: 20px;
-  z-index: 999999;
-  background: var(--go-surface);
-  color: var(--go-text);
-  border: 1px solid var(--go-border);
-  border-left: 4px solid var(--go-accent);
-  border-radius: 10px;
-  padding: 10px 14px;
-  font-size: 13px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-}
+["aiEndpoint", "aiModel", "aiApiKey"].forEach((id) => {
+  el(id).addEventListener("input", (e) => {
+    state[id] = e.target.value;
+    saveAndPush();
+  });
+});
